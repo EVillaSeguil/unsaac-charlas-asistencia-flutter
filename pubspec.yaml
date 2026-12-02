@@ -75,6 +75,7 @@ flutter:
 
   assets:
     - assets/charlas_cc_unsaac.csv
+    - assets/images/logo_fiis_unsaac.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -74,15 +74,23 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(10),
+                              padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: const Icon(
-                                Icons.qr_code_scanner_rounded,
                                 color: Colors.white,
-                                size: 30,
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.14),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Image.asset(
+                                'assets/images/logo_fiis_unsaac.png',
+                                width: 46,
+                                height: 46,
+                                fit: BoxFit.contain,
                               ),
                             ),
                             const SizedBox(width: 14),
