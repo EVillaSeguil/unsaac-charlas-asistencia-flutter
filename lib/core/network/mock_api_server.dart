@@ -62,12 +62,26 @@ class MockApiServer {
       );
     }
 
-    if (method == 'GET' && path == '/attendances') {
+    if (method == 'GET' && (path == '/attendances' || path.startsWith('/attendances?'))) {
+      final uri = Uri.parse('http://mock.local$path');
+      final studentId = uri.queryParameters['student_id'];
+      final talkId = uri.queryParameters['talk_id'];
+      final filtered = _attendancesStore.values.where((item) {
+        if (studentId != null &&
+            studentId.isNotEmpty &&
+            item['student_id'] != studentId) {
+          return false;
+        }
+        if (talkId != null && talkId.isNotEmpty && item['talk_id'] != talkId) {
+          return false;
+        }
+        return true;
+      }).toList();
       return MockHttpResponse(
         statusCode: 200,
         body: jsonEncode({
           'status': 'ok',
-          'data': _attendancesStore.values.toList(),
+          'data': filtered,
         }),
       );
     }

@@ -65,7 +65,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     }
 
     final now = DateTime.now();
-    var attendance = AttendanceModel(
+    final attendance = AttendanceModel(
       id: 'ATT-${_uuid.v4().substring(0, 8)}',
       talkId: talk.id,
       talkTitle: talk.title,
@@ -78,7 +78,8 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       validationStatus: ValidationStatus.approved,
       syncStatus: SyncStatus.pendingCreate,
       qrToken: verified.shortCode,
-      studentNote: 'Validación presencial mediante QR dinámico ${verified.shortCode}',
+      studentNote:
+          'Validación presencial mediante QR dinámico ${verified.shortCode}',
       registeredAt: now,
       validatedAt: now,
       validatedBy: 'Sistema QR Dinámico',
@@ -150,16 +151,19 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       registeredAt: DateTime.now(),
     );
 
+    final proofBase64 = await _local.encodeProofBase64(savedPath);
+    final payload = attendance.toJson(proofBase64: proofBase64);
+
     await _local.upsertAttendance(attendance);
     await _local.enqueueSync(
       id: _uuid.v4(),
       entityType: 'attendance',
       entityId: attendance.id,
       operation: 'register_attendance',
-      payloadJson: jsonEncode(attendance.toJson()),
+      payloadJson: jsonEncode(payload),
     );
 
-    return _tryImmediateAttendanceSync(attendance);
+    return _tryImmediateAttendanceSync(attendance, customPayload: payload);
   }
 
   @override
@@ -218,12 +222,14 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
   }
 
   @override
-  Future<List<AttendanceEntity>> getStudentAttendances(String studentId) {
+  Future<List<AttendanceEntity>> getStudentAttendances(String studentId) async {
+    await _pullRemoteAttendances(studentId: studentId);
     return _local.getStudentAttendances(studentId);
   }
 
   @override
-  Future<List<AttendanceEntity>> getAllAttendances({String? talkId}) {
+  Future<List<AttendanceEntity>> getAllAttendances({String? talkId}) async {
+    await _pullRemoteAttendances(talkId: talkId);
     return _local.getAllAttendances(talkId: talkId);
   }
 
@@ -254,35 +260,33 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       ),
     );
 
+    final validationPayload = {
+      'validation_status': updated.validationStatus.value,
+      'reviewer_note': updated.reviewerNote,
+      'validated_at': updated.validatedAt?.toIso8601String(),
+      'validated_by': updated.validatedBy,
+    };
+
     await _local.upsertAttendance(updated);
     await _local.enqueueSync(
       id: _uuid.v4(),
       entityType: 'attendance',
       entityId: updated.id,
       operation: 'validate_attendance',
-      payloadJson: jsonEncode({
-        'validation_status': updated.validationStatus.value,
-        'reviewer_note': updated.reviewerNote,
-        'validated_at': updated.validatedAt?.toIso8601String(),
-        'validated_by': updated.validatedBy,
-      }),
+      payloadJson: jsonEncode(validationPayload),
     );
 
     if (await _networkInfo.isConnected) {
       try {
         await _remote.pushValidation(
           attendanceId: updated.id,
-          payload: {
-            'validation_status': updated.validationStatus.value,
-            'reviewer_note': updated.reviewerNote,
-            'validated_at': updated.validatedAt?.toIso8601String(),
-            'validated_by': updated.validatedBy,
-          },
+          payload: validationPayload,
         );
         await _local.markAttendanceSynced(updated.id);
         final queue = await _local.getPendingQueue();
         for (final q in queue) {
-          if (q.entityId == updated.id && q.operation == 'validate_attendance') {
+          if (q.entityId == updated.id &&
+              q.operation == 'validate_attendance') {
             await _local.markQueueDone(q.id);
           }
         }
@@ -361,6 +365,8 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       // No interrumpir el resumen si falla el pull remoto
     }
 
+    await _pullRemoteAttendances();
+
     final msg = pending.isEmpty && pulledTalks == 0
         ? 'Todo está sincronizado con el servidor REST.'
         : 'Sincronización completada: $succeeded subida(s), $pulledTalks charla(s) nueva(s)${failed > 0 ? ', $failed con error' : ''}.';
@@ -374,14 +380,52 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     );
   }
 
+  Future<void> _pullRemoteAttendances({
+    String? studentId,
+    String? talkId,
+  }) async {
+    if (!await _networkInfo.isConnected) return;
+    try {
+      final remoteRecords = await _remote.fetchAttendances(
+        studentId: studentId,
+        talkId: talkId,
+      );
+      for (final rec in remoteRecords) {
+        final remoteModel = rec.model;
+        final local = await _local.getById(remoteModel.id);
+        if (local != null && local.syncStatus.isPending) {
+          continue;
+        }
+        String? localProofPath = local?.proofPath;
+        if (localProofPath == null &&
+            rec.proofBase64 != null &&
+            remoteModel.proofName != null) {
+          localProofPath = await _local.persistProofBase64(
+            base64Data: rec.proofBase64!,
+            attendanceId: remoteModel.id,
+            fileName: remoteModel.proofName!,
+          );
+        }
+        await _local.upsertAttendance(
+          AttendanceModel.fromEntity(
+            remoteModel.copyWith(proofPath: localProofPath),
+          ),
+        );
+      }
+    } catch (_) {
+      // Silencioso si no hay red o el servidor no responde
+    }
+  }
+
   Future<AttendanceEntity> _tryImmediateAttendanceSync(
-    AttendanceModel attendance,
-  ) async {
+    AttendanceModel attendance, {
+    Map<String, dynamic>? customPayload,
+  }) async {
     if (!await _networkInfo.isConnected) {
       return attendance;
     }
     try {
-      await _remote.syncAttendance(attendance.toJson());
+      await _remote.syncAttendance(customPayload ?? attendance.toJson());
       await _local.markAttendanceSynced(attendance.id);
       final queue = await _local.getPendingQueue();
       for (final q in queue) {

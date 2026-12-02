@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/config/app_theme.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../attendance/presentation/pages/sync_queue_page.dart';
 import '../providers/auth_provider.dart';
 import 'register_student_page.dart';
 
@@ -114,6 +115,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     ),
                                   ),
                                 ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Configurar Servidor REST (Hotspot)',
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const SyncQueuePage(),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.dns_outlined,
+                                color: Colors.white,
                               ),
                             ),
                           ],

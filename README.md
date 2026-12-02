@@ -113,7 +113,22 @@ La pantalla de inicio de sesión incluye accesos rápidos de 1 toque:
 
 ---
 
-## 6. Guía de Pruebas Offline-First (Sin señal en Paraninfo / Auditorio)
+## 6. Sincronización en Vivo entre 2 Celulares (Hotspot / LAN)
+
+Para demostrar en vivo con dos celulares (**Docente** y **Estudiante**) sincronizándose contra un servidor REST real compartido:
+
+1. Activa el **Hotspot móvil** en el celular del Docente y conecta a ese Hotspot la **laptop** y el **celular del Estudiante**.
+2. En la laptop ejecuta:
+   ```bash
+   dart run server/unsaac_rest_server.dart
+   ```
+   El servidor mostrará la URL local (ej. `http://192.168.x.x:8080/v1`) en el puerto `8080`.
+3. En ambos celulares, toca el icono de servidor (**DNS**) en el Login (o en la pestaña **Offline**), ingresa la URL mostrada por la laptop y pulsa **Guardar y Probar Conexión**.
+4. Todo lo que el Estudiante registre (QR o comprobante foto/PDF) se sincronizará al servidor y aparecerá al instante en la pestaña **Reportes** del Docente para su aprobación/rechazo.
+
+---
+
+## 7. Guía de Pruebas Offline-First (Sin señal en Paraninfo / Auditorio)
 
 1. Inicia sesión como **Docente / Ponente**, entra a **Emitir QR**, selecciona una charla y pulsa **Copiar Token** (o proyecta el QR en pantalla).
 2. En el banner superior de estado de red, activa el interruptor **Offline** (simula pérdida de señal en el Paraninfo) o desactiva el Wi-Fi/datos del teléfono.
@@ -124,7 +139,7 @@ La pantalla de inicio de sesión incluye accesos rápidos de 1 toque:
 
 ---
 
-## 7. Estructura para Empaquetado de Entrega
+## 8. Estructura para Empaquetado de Entrega
 
 Antes de generar el archivo `Apellido1_Apellido2_Apellido3_PC_Flutter.zip`, ejecuta `flutter clean` o excluye `.dart_tool/`, `build/`, `.idea/` para mantener un comprimido liviano con:
 

@@ -12,12 +12,14 @@ class AppConfig {
   /// Ruta del catálogo inicial CSV incluido en assets.
   static const String initialTalksCsvAsset = 'assets/charlas_cc_unsaac.csv';
 
-  /// URL base del servicio REST/JSON institucional.
-  /// Cuando el servidor externo no está disponible, [ApiClient] activa el
-  /// fallback REST mock para garantizar continuidad y pruebas sin backend externo.
-  static const String apiBaseUrl = 'https://api.infosistemas.unsaac.edu.pe/v1';
+  /// URL base del servicio REST/JSON (servidor LAN/Hotspot o institucional).
+  /// Configurable en tiempo de ejecución desde la pantalla de Sincronización.
+  /// Cuando no es alcanzable, [ApiClient] activa el fallback REST mock.
+  static const String apiBaseUrl = 'http://10.20.94.52:8080/v1';
 
-  static const Duration apiTimeout = Duration(seconds: 6);
+  static const String apiBaseUrlPrefsKey = 'custom_api_base_url';
+
+  static const Duration apiTimeout = Duration(seconds: 4);
 
   /// Duración de validez de cada código QR dinámico generado por el docente.
   static const int qrRotationSeconds = 30;

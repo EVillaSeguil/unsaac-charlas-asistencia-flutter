@@ -44,6 +44,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   final client = ApiClient(
     networkInfo: ref.watch(networkInfoProvider),
     mockServer: ref.watch(mockApiServerProvider),
+    prefs: ref.watch(sharedPreferencesProvider),
   );
   ref.onDispose(client.dispose);
   return client;

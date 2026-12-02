@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -178,6 +179,42 @@ class AttendanceLocalDataSource {
       return copied.path;
     } catch (_) {
       return sourceFilePath;
+    }
+  }
+
+  Future<String?> encodeProofBase64(String? proofPath) async {
+    if (proofPath == null || proofPath.isEmpty) return null;
+    try {
+      final file = File(proofPath);
+      if (!await file.exists()) return null;
+      final len = await file.length();
+      if (len > 4 * 1024 * 1024) return null;
+      final bytes = await file.readAsBytes();
+      return base64Encode(bytes);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> persistProofBase64({
+    required String base64Data,
+    required String attendanceId,
+    required String fileName,
+  }) async {
+    try {
+      final bytes = base64Decode(base64Data);
+      final appDir = await getApplicationDocumentsDirectory();
+      final proofsDir = Directory(p.join(appDir.path, 'proofs'));
+      if (!await proofsDir.exists()) {
+        await proofsDir.create(recursive: true);
+      }
+      final ext = p.extension(fileName);
+      final targetPath = p.join(proofsDir.path, '$attendanceId$ext');
+      final file = File(targetPath);
+      await file.writeAsBytes(bytes, flush: true);
+      return file.path;
+    } catch (_) {
+      return null;
     }
   }
 }

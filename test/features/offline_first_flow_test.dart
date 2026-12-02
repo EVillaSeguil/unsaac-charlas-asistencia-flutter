@@ -47,7 +47,9 @@ void main() {
       final apiClient = ApiClient(
         networkInfo: networkInfo,
         mockServer: mockServer,
+        prefs: prefs,
       );
+      await apiClient.setBaseUrl('http://127.0.0.1:59999/v1');
       qrService = QrTokenService();
 
       authRepo = AuthRepositoryImpl(

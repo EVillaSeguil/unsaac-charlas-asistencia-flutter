@@ -2,15 +2,67 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/app_theme.dart';
+import '../../../../core/di/app_providers.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../providers/sync_provider.dart';
 
-class SyncQueuePage extends ConsumerWidget {
+class SyncQueuePage extends ConsumerStatefulWidget {
   const SyncQueuePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SyncQueuePage> createState() => _SyncQueuePageState();
+}
+
+class _SyncQueuePageState extends ConsumerState<SyncQueuePage> {
+  late final TextEditingController _urlController;
+  bool _checkingServer = false;
+  bool? _serverReachable;
+
+  @override
+  void initState() {
+    super.initState();
+    _urlController = TextEditingController(
+      text: ref.read(apiClientProvider).baseUrl,
+    );
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveAndTestServer() async {
+    setState(() {
+      _checkingServer = true;
+      _serverReachable = null;
+    });
+    final client = ref.read(apiClientProvider);
+    await client.setBaseUrl(_urlController.text);
+    final ok = await client.checkRemoteServerHealth();
+    if (!mounted) return;
+    setState(() {
+      _checkingServer = false;
+      _serverReachable = ok;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Conectado al servidor REST UNSAAC (${client.baseUrl}).'
+              : 'No respondió ${client.baseUrl}. Se usará fallback local hasta conectar.',
+        ),
+        backgroundColor: ok ? AppTheme.successGreen : AppTheme.warningAmber,
+      ),
+    );
+    if (ok) {
+      await ref.read(syncProvider.notifier).syncNow();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final syncState = ref.watch(syncProvider);
 
     final body = ListView(
@@ -65,7 +117,8 @@ class SyncQueuePage extends ConsumerWidget {
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
                     'Simular pérdida de señal (Paraninfo / Auditorio)',
-                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                    style:
+                        TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                   ),
                   subtitle: const Text(
                     'Al desactivarlo, la cola pendiente se sincroniza automáticamente.',
@@ -111,6 +164,72 @@ class SyncQueuePage extends ConsumerWidget {
                         )
                       : const Icon(Icons.sync_rounded),
                   label: const Text('Sincronizar Cola Ahora'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.dns_outlined,
+                      color: AppTheme.primaryCrimson,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Servidor REST en Vivo (Hotspot / LAN)',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    if (_serverReachable != null)
+                      Icon(
+                        _serverReachable!
+                            ? Icons.check_circle_rounded
+                            : Icons.warning_amber_rounded,
+                        color: _serverReachable!
+                            ? AppTheme.successGreen
+                            : AppTheme.warningAmber,
+                        size: 20,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Ingresa la URL mostrada por `dart run server/unsaac_rest_server.dart` en la laptop conectada al Hotspot.',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _urlController,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'URL Servidor REST',
+                    hintText: 'http://192.168.43.100:8080/v1',
+                    prefixIcon: Icon(Icons.link_rounded),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: _checkingServer ? null : _saveAndTestServer,
+                  icon: _checkingServer
+                      ? const SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.network_check_rounded, size: 18),
+                  label: const Text('Guardar y Probar Conexión'),
                 ),
               ],
             ),

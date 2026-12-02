@@ -109,7 +109,44 @@ class AttendanceModel extends AttendanceEntity {
     };
   }
 
-  Map<String, dynamic> toJson() {
+  factory AttendanceModel.fromJson(
+    Map<String, dynamic> json, {
+    String? localProofPath,
+  }) {
+    return AttendanceModel(
+      id: json['id'] as String,
+      talkId: json['talk_id'] as String,
+      talkTitle: (json['talk_title'] ?? '').toString(),
+      talkArea: (json['talk_area'] ?? '').toString(),
+      talkHours: (json['talk_hours'] as num?)?.toDouble() ?? 2.0,
+      studentId: (json['student_id'] ?? '').toString(),
+      studentCode: (json['student_code'] ?? '').toString(),
+      studentName: (json['student_name'] ?? '').toString(),
+      method: AttendanceMethod.fromValue((json['method'] ?? 'qr').toString()),
+      validationStatus: ValidationStatus.fromValue(
+        (json['validation_status'] ?? 'pending').toString(),
+      ),
+      syncStatus: SyncStatus.synced,
+      qrToken: json['qr_token'] as String?,
+      proofPath: localProofPath,
+      proofName: json['proof_name'] as String?,
+      proofType: json['proof_type'] as String?,
+      studentNote: json['student_note'] as String?,
+      reviewerNote: json['reviewer_note'] as String?,
+      registeredAt:
+          DateTime.tryParse((json['registered_at'] ?? '').toString()) ??
+              DateTime.now(),
+      validatedAt: json['validated_at'] != null
+          ? DateTime.tryParse(json['validated_at'].toString())
+          : null,
+      validatedBy: json['validated_by'] as String?,
+      syncedAt: json['synced_at'] != null
+          ? DateTime.tryParse(json['synced_at'].toString())
+          : DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson({String? proofBase64}) {
     return {
       'id': id,
       'talk_id': talkId,
@@ -124,6 +161,7 @@ class AttendanceModel extends AttendanceEntity {
       'qr_token': qrToken,
       'proof_name': proofName,
       'proof_type': proofType,
+      'proof_base64': ?proofBase64,
       'student_note': studentNote,
       'reviewer_note': reviewerNote,
       'registered_at': registeredAt.toIso8601String(),
